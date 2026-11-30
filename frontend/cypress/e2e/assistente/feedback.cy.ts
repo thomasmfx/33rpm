@@ -25,6 +25,7 @@ function interacao(id: number) {
 
 describe('Assistente de recomendação: feedback das respostas (RNF0044 item 3)', () => {
   it('RNF0044 - a Ana avalia a resposta como útil e o feedback é gravado com log', () => {
+    cy.intercept('PUT', '**/assistente/interacoes/*/avaliacao').as('avaliar');
     cy.entrarComoCliente('/');
     cy.abrirAssistente();
     cy.perguntarAoAssistente('Me recomenda uns discos').within(() => {
@@ -33,6 +34,8 @@ describe('Assistente de recomendação: feedback das respostas (RNF0044 item 3)'
       cy.get('[data-testid="avaliacao-registrada"]').should('be.visible');
       cy.get('[data-testid="avaliar-util"]').should('have.attr', 'aria-pressed', 'true');
     });
+    // o botão muda antes de a avaliação chegar ao servidor
+    cy.wait('@avaliar');
 
     cy.request<{ id: number }[]>(`${API()}/assistente/interacoes`).then(({ body }) => {
       const id = body[0].id;
