@@ -3,7 +3,7 @@
 export {};
 
 describe('Demonstração · Recomendação com IA generativa', () => {
-  it('5. Resposta a dúvidas sobre discos feitas pelo professor', () => {
+  it('5. Resposta a dúvidas sobre discos', () => {
     cy.etapa('RNF0044 item 2: a Ana pergunta sobre um disco do acervo');
     cy.entrarComoCliente('/');
     cy.abrirAssistente();
