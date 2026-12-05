@@ -104,6 +104,8 @@ docker compose -f docker-compose.yml -f docker-compose.vertex.yml up -d --build
 Não há hot reload: o bundle é estático, gerado no `docker build`. Depois de mudar o código,
 rode o `up -d --build` de novo ou use o modo de desenvolvimento (seção 2).
 
+A suíte Cypress roda fora do contêiner: `cd frontend && npm install && npm run e2e:docker`.
+
 É também o caminho para publicar a aplicação em outra máquina com Docker: clone o
 repositório, preencha o `backend/.env` se for usar o Vertex AI, rode o comando acima e abra
 `http://<máquina>:3300`.
@@ -177,7 +179,7 @@ Com o volume vazio, o contêiner `33rpm-db` executa, nesta ordem:
 | [db/administradores.sql](db/administradores.sql) | o administrador da demonstração |
 | [db/cupons.sql](db/cupons.sql) | cupons de troca e promocionais com que a demonstração começa — a única carga direta de dado de negócio liberada; os gerados pela troca e pela sobra de cupons nascem das operações |
 | [db/carga-apresentacao.sql](db/carga-apresentacao.sql) | **não roda no initdb.** A base da apresentação final: clientes, discos e estoque, cupons, as 177 compras do gráfico, as conversas do assistente e o log. É a fotografia (`pg_dump --data-only`) do que as cargas do backend gravam pelos serviços; apaga os dados das tabelas, menos o treino do Vertex AI, e grava os da apresentação. Com a base cheia, o backend não refaz as cargas: `docker compose exec -T db psql -U 33rpm -d 33rpm -v ON_ERROR_STOP=1 < db/carga-apresentacao.sql` |
-| [db/cupom-cliente-novo.sql](db/cupom-cliente-novo.sql) | **não roda no initdb.** O cupom de troca TROCA-HV-155, de R$ 155,00, da cliente que o roteiro da entrega final cadastra pela tela (`helena.vasconcelos@email.com`). Rode depois do cadastro: `docker compose exec -T db psql -U 33rpm -d 33rpm < db/cupom-cliente-novo.sql` |
+| [db/cupom-cliente-novo.sql](db/cupom-cliente-novo.sql) | **não roda no initdb.** O cupom de troca TROCA-MV-155, de R$ 155,00, da cliente que o roteiro da entrega final cadastra pela tela (`maria.vasconcelos@email.com`). Rode depois do cadastro: `docker compose exec -T db psql -U 33rpm -d 33rpm < db/cupom-cliente-novo.sql` |
 
 Os discos **não** entram por SQL: na primeira subida do backend com o acervo vazio, a
 `CargaAcervo` cadastra os 69 discos e as entradas em estoque de
@@ -294,14 +296,15 @@ Com os três serviços no ar e a massa carregada:
 ## Testes de interface
 
 A suíte roda contra a pilha real — navegador, API e banco — sem nenhum mock no caminho.
-Por padrão ela fala com a API em `localhost:8080`, a do modo de desenvolvimento; contra a
-pilha em contêiner, prefixe o comando com `CYPRESS_apiUrl=http://localhost:8383/api`.
+O `npm run e2e` fala com a API em `localhost:8080`, a do modo de desenvolvimento; contra a
+pilha em contêiner, use `npm run e2e:docker`, que aponta para a API em `localhost:8383`.
 Com os três serviços no ar:
 
 ```bash
 cd frontend
-npm run e2e                     # execução headless
-npm run e2e -- --headed --browser chrome   # com o navegador visível, como no vídeo
+npm run e2e                     # execução headless, contra a API em 8080
+npm run e2e:docker              # a mesma suíte, contra a pilha em contêiner (API em 8383)
+npm run e2e:docker -- --headed --browser chrome   # com o navegador visível, como no vídeo
 npm run e2e:open                # abre o runner do Cypress
 npm run demo                    # abre só a suíte de demonstração, passo a passo
 npm run demo:lento              # a mesma suíte, sem pausas e devagar
