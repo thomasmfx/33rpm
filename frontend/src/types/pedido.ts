@@ -39,7 +39,7 @@ export interface ValidacaoRegistrada {
 
 /**
  * RF0041 e RN0041: o pedido de troca de itens de uma compra entregue, ou dela inteira.
- * O status vai de EM TROCA a TROCA AUTORIZADA e TROCADO.
+ * O status vai de EM TROCA a TROCA AUTORIZADA e TROCADO, ou de EM TROCA a TROCA RECUSADA.
  */
 export interface TrocaPedido {
   id: string;

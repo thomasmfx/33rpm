@@ -89,10 +89,13 @@ export async function listarTrocas(): Promise<TrocaPedido[]> {
   return brutas.map(paraTroca);
 }
 
-/** RF0042 (TROCA AUTORIZADA) e RF0044 (TROCADO, informando se os itens voltam ao estoque). */
+/**
+ * RF0042 (TROCA AUTORIZADA ou TROCA RECUSADA) e RF0044 (TROCADO, informando se os itens
+ * voltam ao estoque).
+ */
 export async function avancarTroca(
   id: string,
-  status: 'TROCA AUTORIZADA' | 'TROCADO',
+  status: 'TROCA AUTORIZADA' | 'TROCA RECUSADA' | 'TROCADO',
   retornoEstoque?: boolean,
 ): Promise<TrocaPedido> {
   const bruta = await requisitar<TrocaApi>(`/trocas/${id}/status`, {

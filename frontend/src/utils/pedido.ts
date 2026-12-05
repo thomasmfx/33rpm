@@ -12,6 +12,7 @@ const CORES_STATUS_REGISTRADO: Record<string, string> = {
   'EM TROCA': '#D9501F',
   'TROCA AUTORIZADA': '#D9501F',
   TROCADO: '#2F7A4E',
+  'TROCA RECUSADA': '#B83A2A',
 };
 
 /** RN0039 e RN0040: o passo do administrador em cada status da compra. */

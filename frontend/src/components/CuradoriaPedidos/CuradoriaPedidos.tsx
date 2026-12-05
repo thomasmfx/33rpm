@@ -205,16 +205,18 @@ interface DetalhesTrocaProps {
   enviando: boolean;
   onFechar: () => void;
   onAutorizar: () => void;
+  onRecusar: () => void;
   onConfirmarRecebimento: (retornaAoEstoque: boolean) => void;
 }
 
-/** RF0042 e RF0044: autorizar e, com os itens em mãos, confirmar o recebimento. */
+/** RF0042 e RF0044: autorizar ou recusar e, com os itens em mãos, confirmar o recebimento. */
 function DetalhesTroca({
   troca,
   nomeCliente,
   enviando,
   onFechar,
   onAutorizar,
+  onRecusar,
   onConfirmarRecebimento,
 }: Readonly<DetalhesTrocaProps>) {
   const [retorno, setRetorno] = useState<Retorno | null>(null);
@@ -270,20 +272,32 @@ function DetalhesTroca({
       {troca.status === 'EM TROCA' && (
         <div className={styles.caixa}>
           <div className={styles.caixaCabecalho}>
-            <strong>Autorizar a troca?</strong>
+            <strong>Autorizar ou recusar a troca?</strong>
             <span className={styles.nota}>
-              Autorizada, o cliente é notificado e envia os itens de volta.
+              Autorizada, o cliente é notificado e envia os itens de volta. Recusada, ele é
+              notificado, fica com os discos e não recebe cupom.
             </span>
           </div>
-          <Button
-            size="sm"
-            className={styles.botaoSozinho}
-            loading={enviando}
-            data-testid="btn-autorizar-troca"
-            onClick={onAutorizar}
-          >
-            Autorizar troca
-          </Button>
+          <div className={styles.acoesTroca}>
+            <Button
+              size="sm"
+              loading={enviando}
+              data-testid="btn-autorizar-troca"
+              onClick={onAutorizar}
+            >
+              Autorizar troca
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              color="red"
+              disabled={enviando}
+              data-testid="btn-recusar-troca"
+              onClick={onRecusar}
+            >
+              Recusar troca
+            </Button>
+          </div>
         </div>
       )}
 
@@ -433,6 +447,17 @@ function CuradoriaPedidos() {
         return `Troca #${troca.id} autorizada; o cliente foi notificado.`;
       },
       'Falha ao autorizar a troca.',
+    );
+  }
+
+  function handleRecusarTroca(troca: TrocaPedido): void {
+    void executar(
+      `troca-${troca.id}`,
+      async () => {
+        await avancarTroca(troca.id, 'TROCA RECUSADA');
+        return `Troca #${troca.id} recusada; o cliente foi notificado.`;
+      },
+      'Falha ao recusar a troca.',
     );
   }
 
@@ -620,6 +645,7 @@ function CuradoriaPedidos() {
             enviando={enviando === `troca-${trocaAberta.id}`}
             onFechar={() => setTrocaAbertaId(null)}
             onAutorizar={() => handleAutorizarTroca(trocaAberta)}
+            onRecusar={() => handleRecusarTroca(trocaAberta)}
             onConfirmarRecebimento={(retornaAoEstoque) =>
               handleConfirmarRecebimento(trocaAberta, retornaAoEstoque)
             }

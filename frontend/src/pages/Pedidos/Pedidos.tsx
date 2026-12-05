@@ -123,6 +123,11 @@ export default function Pedidos() {
                 Autorizada: envie os discos para a 33rpm. O cupom de troca sai quando eles chegarem.
               </span>
             )}
+            {troca.status === 'TROCA RECUSADA' && (
+              <span className={styles.nota}>
+                Recusada pela 33rpm: os discos continuam com você e nenhum cupom é gerado.
+              </span>
+            )}
             {troca.cupomGerado && (
               <span className={styles.nota} data-testid="troca-cupom" data-codigo={troca.cupomGerado.codigo}>
                 Cupom {troca.cupomGerado.codigo} de {formatarBRL(troca.cupomGerado.valor)} em Meus
@@ -241,7 +246,12 @@ export default function Pedidos() {
                     </StatusPonto>
                   </span>
                   {/* RN0041: a troca de itens não muda o status da compra */}
-                  {pedido.trocas.some((troca) => !troca.compraInteira && troca.status !== 'TROCADO') && (
+                  {pedido.trocas.some(
+                    (troca) =>
+                      !troca.compraInteira &&
+                      troca.status !== 'TROCADO' &&
+                      troca.status !== 'TROCA RECUSADA',
+                  ) && (
                     <span className={styles.nota} data-testid="pedido-troca-andamento">
                       Troca em andamento
                     </span>
