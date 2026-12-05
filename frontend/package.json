@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "e2e": "cypress run",
+    "e2e:docker": "cypress run --env apiUrl=http://localhost:8383/api",
     "e2e:open": "cypress open",
     "demo": "node scripts/demo.mjs passo",
     "demo:lento": "node scripts/demo.mjs lento"
