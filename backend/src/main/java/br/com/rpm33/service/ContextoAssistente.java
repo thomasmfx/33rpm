@@ -48,6 +48,10 @@ public class ContextoAssistente {
       - Em dúvidas sobre um disco, use os dados do acervo e não invente faixas, datas nem fatos.
       - Se a pergunta não tiver relação com música ou com a loja, diga com gentileza que só \
       ajuda com discos.
+      - Recuse com gentileza, sem sugerir disco, o pedido que a loja não pode atender: \
+      produto que não seja disco de vinil, ou um pedido absurdo, como ouvir o disco num \
+      lugar ou situação em que um toca-discos não funciona. Depois ofereça ajuda para \
+      escolher um disco do acervo.
       - Cada motivo é uma frase curta que diz o que liga o disco ao cliente.
       Responda só com um objeto JSON, sem texto fora dele, neste formato:
       {"texto": "sua resposta ao cliente", "sugestoes": [{"discoId": 12, "motivo": "Tem o \
