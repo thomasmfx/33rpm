@@ -13,10 +13,10 @@ discos por sonoridade, clima, estética e subgênero detalhado — "rap psicodé
 
 | Módulo | Situação |
 |---|---|
-| Cadastro de clientes | **Completo de ponta a ponta**: React → API Spring Boot → PostgreSQL, com 44 testes Cypress. Inclui o auto-cadastro, a área "Minha conta" e o login do administrador, que guarda a curadoria |
+| Cadastro de clientes | **Completo de ponta a ponta**: React → API Spring Boot → PostgreSQL, com 45 testes Cypress. Inclui o auto-cadastro, a área "Minha conta" e o login do administrador, que guarda a curadoria |
 | Cadastro de discos e estoque | **Completo de ponta a ponta**, com 16 testes Cypress: cadastro, alteração, consulta com filtros, inativação manual e automática, ativação, entrada em estoque e preço pela margem do grupo. A vitrine e a Curadoria › Inventário leem da API |
 | Carrinho e criação de pedido | **Completo de ponta a ponta**, com 19 testes Cypress: carrinho com estoque decidido no servidor, checkout dirigido pela cotação do servidor (frete, cupons, vários cartões), pedido em EM PROCESSAMENTO, Meus pedidos e Meus cupons |
-| Vendas eletrônicas: bloqueio, status e trocas | **Completo de ponta a ponta**, com 32 testes Cypress: carrinho no servidor com bloqueio e expiração, validação do pagamento com operadora simulada, baixa em estoque, despacho e entrega pela curadoria, troca de item ou da compra inteira, notificação, cupom de troca e reentrada em estoque |
+| Vendas eletrônicas: bloqueio, status e trocas | **Completo de ponta a ponta**, com 34 testes Cypress: carrinho no servidor com bloqueio e expiração, validação do pagamento com operadora simulada, baixa em estoque, despacho e entrega pela curadoria, troca de item ou da compra inteira, autorização ou recusa da troca, notificação, cupom de troca e reentrada em estoque |
 | Análise de vendas | **Completo de ponta a ponta**, com 21 testes Cypress: gráfico de linhas das vendas ENTREGUE por mês e categoria (gênero principal do disco), com período, comparação entre categorias e exportação em planilha, só para o administrador |
 | Assistente de recomendação | **Completo de ponta a ponta**, com 26 testes Cypress: chat do cliente com IA generativa (Gemini no Vertex AI), recomendação pelo histórico de compras e pelas preferências declaradas, busca e dúvidas sobre discos, avaliação útil ou não útil de cada resposta e ajuste fino do modelo com as vendas e o feedback, acompanhado na Curadoria › Assistente |
 
@@ -35,22 +35,21 @@ e repositório.
 
 ## Pré-requisitos
 
-| Ferramenta | Versão usada no desenvolvimento | Observação |
+| Ferramenta | Versão usada no desenvolvimento | Quando é preciso |
 |---|---|---|
-| Java (JDK) | 21 | `java -version` |
-| Node.js | 22 | `node --version` |
-| Docker | 28 | usado só para o banco; no Windows, o Docker Desktop precisa estar aberto |
+| Docker | 28 | sempre; no Windows, o Docker Desktop precisa estar aberto |
+| Java (JDK) | 21 | só para rodar o backend fora do contêiner (`java -version`) |
+| Node.js | 22 | só para rodar o frontend fora do contêiner e a suíte Cypress (`node --version`) |
 
-Maven **não** precisa estar instalado: o projeto traz o Maven Wrapper (`mvnw`, `mvnw.cmd`),
-que baixa o Maven 3.9.16 na primeira execução.
+Maven **não** precisa estar instalado: a imagem do backend compila com o Maven dela, e fora
+do contêiner o projeto traz o Maven Wrapper (`mvnw`, `mvnw.cmd`), que baixa o Maven 3.9.16
+na primeira execução.
 
-A primeira execução puxa da rede o Maven, as dependências do Spring Boot, a imagem
-`pgvector/pgvector:pg16` e o binário do Cypress — reserve alguns minutos.
+A primeira execução puxa da rede as imagens (`pgvector/pgvector:pg16`, Maven com Temurin 21,
+Node 22 e nginx), as dependências do Spring Boot e do frontend e, para os testes, o binário
+do Cypress — reserve alguns minutos.
 
 ## Instalação
-
-Três serviços sobem juntos: banco, API e interface. **Cada um ocupa um terminal próprio**,
-e todos os comandos partem da raiz do repositório.
 
 Os blocos usam sintaxe bash (Git Bash ou WSL). No PowerShell, troque `./mvnw` por
 `.\mvnw.cmd` e `curl` por `curl.exe` — no PowerShell, `curl` é apelido de
@@ -61,17 +60,114 @@ git clone -b dev https://github.com/thomasmfx/33rpm.git
 cd 33rpm
 ```
 
-A branch de trabalho é `dev`.
+A branch de trabalho é `dev`. Há dois jeitos de subir o 33rpm: a pilha inteira em contêiner,
+que é o padrão, e o modo de desenvolvimento, com só o banco em contêiner. Os dois disputam as
+portas 3300 e 5433: rode um de cada vez. Todos os comandos partem da raiz do repositório.
 
-### 1. Banco de dados
+### 1. Pilha inteira em contêiner (padrão)
+
+O [docker-compose.yml](docker-compose.yml) da raiz sobe os três serviços, sem Java nem Node
+instalados na máquina:
+
+```bash
+docker compose up -d --build
+```
+
+| Serviço | Porta | O que é |
+|---|---|---|
+| `frontend` | 3300 | build de produção servido por nginx, que também faz proxy de `/api` para o backend |
+| `backend` | 8383 | jar do Spring Boot, perfil `dev` |
+| `db` | 5433 | PostgreSQL 16 + pgvector (banco, usuário e senha: `33rpm`) |
+
+A primeira subida compila o backend e o frontend dentro das imagens e leva alguns minutos. O
+backend só sobe quando o banco fica `healthy` e, com a base vazia, grava a massa de
+demonstração pelos próprios serviços, em cerca de um minuto (seção 3). Acompanhe:
+
+```bash
+docker compose logs -f backend   # pronto quando aparecer "Started Rpm33Application"
+```
+
+Loja em **localhost:3300**. A API fica em 8383 para conviver com o backend do modo de
+desenvolvimento, em 8080. O frontend do contêiner fala com `/api` na própria origem e o nginx
+encaminha, então o CORS nem entra em cena.
+
+O assistente do contêiner responde no modo simulado. Para ligá-lo ao Vertex AI, preencha o
+`backend/.env` (base: [backend/.env.example](backend/.env.example)) e some o
+[docker-compose.vertex.yml](docker-compose.vertex.yml), que passa ao backend as variáveis do
+`.env` e monta a chave de `~/.config/33rpm/vertex-sa.json` só para leitura, sem levá-la para
+a imagem:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.vertex.yml up -d --build
+```
+
+Não há hot reload: o bundle é estático, gerado no `docker build`. Depois de mudar o código,
+rode o `up -d --build` de novo ou use o modo de desenvolvimento (seção 2).
+
+É também o caminho para publicar a aplicação em outra máquina com Docker: clone o
+repositório, preencha o `backend/.env` se for usar o Vertex AI, rode o comando acima e abra
+`http://<máquina>:3300`.
+
+Para encerrar:
+
+```bash
+docker compose stop      # pausa, preservando os dados
+docker compose down      # remove os contêineres, mantém o volume
+docker compose down -v   # descarta também o volume e os dados
+```
+
+### 2. Desenvolvimento: só o banco em contêiner
+
+Para desenvolver com hot reload, o banco fica no contêiner e o backend e o frontend rodam na
+máquina. **Cada um ocupa um terminal próprio.** Se a pilha da seção 1 estiver no ar, pare o
+backend e o frontend dela antes: `docker compose stop backend frontend`.
+
+**Banco**
 
 ```bash
 docker compose up -d db
 docker compose exec db pg_isready -U 33rpm -d 33rpm
 ```
 
-Sobe o contêiner `33rpm-db` com PostgreSQL 16 + pgvector, publicado em **localhost:5433**
-(banco, usuário e senha: `33rpm`). Na primeira subida o contêiner executa, nesta ordem:
+`up -d` devolve o prompt antes de o banco aceitar conexões. Só siga quando o `pg_isready`
+responder `accepting connections`, ou quando `docker ps` mostrar o contêiner como
+`healthy` — o backend valida o mapeamento na subida e morre se o banco ainda não estiver
+pronto.
+
+**Backend**
+
+```bash
+cd backend
+./mvnw spring-boot:run          # PowerShell: .\mvnw.cmd spring-boot:run
+```
+
+API em **localhost:8080**, perfil `dev`. Fica em primeiro plano: deixe o terminal aberto.
+
+**Frontend**, em um terceiro terminal:
+
+```bash
+cd frontend
+npm install
+cp .env.example .env            # opcional; sem .env a API assumida é localhost:8080/api
+npm run dev
+```
+
+Loja em **localhost:3300** (porta fixa, definida em `frontend/vite.config.ts`).
+
+Clientes e discos são buscados quando a página abre. Se você rodou o `dev/reset` ou
+recriou o banco com a loja aberta, recarregue a página: os ids de disco vêm da API.
+
+Para encerrar, `Ctrl+C` nos terminais do backend e do frontend. O banco continua no ar:
+
+```bash
+docker compose stop db  # pausa, preservando os dados
+docker compose down     # remove o contêiner, mantém o volume
+docker compose down -v  # descarta também o volume e os dados
+```
+
+### 3. O banco na primeira subida
+
+Com o volume vazio, o contêiner `33rpm-db` executa, nesta ordem:
 
 | Script | O que faz |
 |---|---|
@@ -79,7 +175,9 @@ Sobe o contêiner `33rpm-db` com PostgreSQL 16 + pgvector, publicado em **localh
 | [db/seed.sql](db/seed.sql) | tabelas de domínio do RNF0013: gênero, tipo de telefone, bandeira, as 27 unidades federativas, operações de log, status do pedido, tipos de cupom, grupos de precificação, fornecedores, formatos, edições, categorias de status, artistas, gravadoras, gêneros e estilos |
 | [db/clientes.sql](db/clientes.sql) | doze clientes de demonstração, com telefone, endereço e cartão |
 | [db/administradores.sql](db/administradores.sql) | o administrador da demonstração |
-| [db/cupons.sql](db/cupons.sql) | cupons de troca e promocionais com que a demonstração começa — a única carga direta de dado de negócio, liberada pelo professor; os gerados pela troca e pela sobra de cupons nascem das operações |
+| [db/cupons.sql](db/cupons.sql) | cupons de troca e promocionais com que a demonstração começa — a única carga direta de dado de negócio liberada; os gerados pela troca e pela sobra de cupons nascem das operações |
+| [db/carga-apresentacao.sql](db/carga-apresentacao.sql) | **não roda no initdb.** A base da apresentação final: clientes, discos e estoque, cupons, as 177 compras do gráfico, as conversas do assistente e o log. É a fotografia (`pg_dump --data-only`) do que as cargas do backend gravam pelos serviços; apaga os dados das tabelas, menos o treino do Vertex AI, e grava os da apresentação. Com a base cheia, o backend não refaz as cargas: `docker compose exec -T db psql -U 33rpm -d 33rpm -v ON_ERROR_STOP=1 < db/carga-apresentacao.sql` |
+| [db/cupom-cliente-novo.sql](db/cupom-cliente-novo.sql) | **não roda no initdb.** O cupom de troca TROCA-HV-155, de R$ 155,00, da cliente que o roteiro da entrega final cadastra pela tela (`helena.vasconcelos@email.com`). Rode depois do cadastro: `docker compose exec -T db psql -U 33rpm -d 33rpm < db/cupom-cliente-novo.sql` |
 
 Os discos **não** entram por SQL: na primeira subida do backend com o acervo vazio, a
 `CargaAcervo` cadastra os 69 discos e as entradas em estoque de
@@ -108,25 +206,11 @@ do próprio assistente: as preferências declaradas de oito clientes e 42 conver
 ajuste fino começa. Os históricos mais distintos para comparar recomendações são os do Bruno,
 que compra rock, e da Eduarda, que compra rap e R&B.
 
-`up -d` devolve o prompt antes de o banco aceitar conexões. Só siga quando o `pg_isready`
-responder `accepting connections`, ou quando `docker ps` mostrar o contêiner como
-`healthy` — o backend valida o mapeamento na subida e morre se o banco ainda não estiver
-pronto.
+As três cargas rodam no perfil `dev`, o dos dois modos acima. O Hibernate roda com
+`ddl-auto: validate`: ele confere o mapeamento contra o banco e **recusa subir** se o esquema
+divergir — é proposital, é o que impede o código e o DDL de andarem separados.
 
-### 2. Backend
-
-```bash
-cd backend
-./mvnw spring-boot:run          # PowerShell: .\mvnw.cmd spring-boot:run
-```
-
-API em **localhost:8080**, perfil `dev`. Fica em primeiro plano: deixe o terminal aberto.
-
-O Hibernate roda com `ddl-auto: validate`: ele confere o mapeamento contra o banco e
-**recusa subir** se o esquema divergir — é proposital, é o que impede o código e o DDL de
-andarem separados.
-
-### 3. Massa de demonstração
+### 4. Massa de demonstração
 
 O banco já sobe com estes doze cadastros, todos com a senha `Senha@123`:
 
@@ -172,80 +256,16 @@ Nordeste 35, Norte 45 — mais R$ 8,00 por quilo iniciado do peso dos discos.
 Para voltar ao estado conhecido durante a demonstração, com o banco e a API no ar:
 
 ```bash
-curl -X POST http://localhost:8080/api/dev/reset      # PowerShell: curl.exe -X POST ...
+curl -X POST http://localhost:8383/api/dev/reset   # pilha em contêiner
+curl -X POST http://localhost:8080/api/dev/reset   # modo de desenvolvimento
 ```
 
 Esse endpoint, que só existe no perfil `dev`, é o que os testes usam: ele limpa clientes,
 carrinhos, pedidos, trocas, notificações, cupons, discos e log, deixa **apenas os três primeiros** clientes, recadastra o
 acervo pelos serviços e recria os cupons da Ana e do Bruno — leva cerca de 1,5 s. O
-administrador não é tocado. Para ter os doze clientes de volta, recrie o volume
-com `docker compose down -v && docker compose up -d`.
-
-### 4. Frontend
-
-Em um terceiro terminal:
-
-```bash
-cd frontend
-npm install
-cp .env.example .env            # opcional; sem .env a API assumida é localhost:8080/api
-npm run dev
-```
-
-Loja em **localhost:3300** (porta fixa, definida em `frontend/vite.config.ts`).
-
-Clientes e discos são buscados quando a página abre. Se você rodou o `dev/reset` ou
-recriou o banco com a loja aberta, recarregue a página: os ids de disco vêm da API.
-
-### Encerrar
-
-`Ctrl+C` nos terminais do backend e do frontend. O banco continua no ar:
-
-```bash
-docker compose stop db  # pausa, preservando os dados
-docker compose down     # remove o contêiner, mantém o volume
-docker compose down -v  # descarta também o volume e os dados
-```
-
-### Alternativa: a pilha inteira em contêiner
-
-Para uma demonstração em máquina limpa, sem Java 21 nem Node instalados, o
-[docker-compose.yml](docker-compose.yml) da raiz sobe os três serviços:
-
-```bash
-docker compose up -d --build
-```
-
-| Serviço | Porta | O que é |
-|---|---|---|
-| `frontend` | 3300 | build de produção servido por nginx, que também faz proxy de `/api` para o backend |
-| `backend` | 8383 | jar do Spring Boot, perfil `dev` |
-| `db` | 5433 | o mesmo PostgreSQL de sempre |
-
-A porta da API muda de propósito: em 8383, a pilha em contêiner convive com o
-backend nativo em 8080. O frontend em contêiner não usa nem uma nem outra — ele
-fala com `/api` na própria origem e o nginx encaminha, então o CORS nem entra em
-cena. Carregue a massa com `curl -X POST http://localhost:8383/api/dev/reset`.
-
-Não há hot reload aqui: o bundle é estático, gerado no `docker build`. Para
-desenvolver, use o fluxo nativo acima — e repare que os dois disputam a 3300 e a
-5433, então rode um de cada vez.
-
-O assistente do contêiner responde no modo simulado. Para ligá-lo ao Vertex AI, some o
-[docker-compose.vertex.yml](docker-compose.vertex.yml), que passa ao backend as variáveis do
-`backend/.env` e monta a chave de `~/.config/33rpm/vertex-sa.json` só para leitura, sem
-levá-la para a imagem:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.vertex.yml up -d --build
-```
-
-A suíte Cypress continua fora do contêiner. Para apontá-la à pilha conteinerizada:
-
-```bash
-cd frontend
-CYPRESS_apiUrl=http://localhost:8383/api npx cypress run
-```
+administrador não é tocado. Para ter os doze clientes e as compras de volta, aplique o
+[db/carga-apresentacao.sql](db/carga-apresentacao.sql) ou recrie o volume com
+`docker compose down -v` e suba de novo.
 
 ---
 
@@ -267,18 +287,21 @@ Com os três serviços no ar e a massa carregada:
 | balão do assistente | como o Bruno (`bruno.tavares@email.com`), pedir uma recomendação e comparar com a da Eduarda (`eduarda.lins@email.com`); procurar discos de um artista, tirar dúvida sobre um disco e avaliar cada resposta como útil ou não útil (RNF0044) |
 | `/perfil` › Preferências musicais | o cliente marca gêneros e estilos preferidos, que o assistente soma ao histórico de compras (RNF0044) |
 | `/curadoria/assistente` | a IA em uso, os exemplos de vendas, do acervo e de feedback do próximo treino, o procedimento do ajuste fino, o histórico de treinos com o dataset de cada um e o feedback dado no chat, com filtro por avaliação (RNF0044) |
-| `/curadoria/pedidos` | validar os pagamentos pendentes na hora (RN0037), despachar e confirmar a entrega (RF0039, RF0040), o chip **Trocas** com os pedidos EM TROCA (RF0043), autorizar (RF0042) e confirmar o recebimento informando se os itens voltam ao estoque (RF0044, RF0054) |
-| terminal | `npm run demo` — o roteiro do professor no Cypress, passo a passo; `npm run e2e` — os 166 testes contra a pilha real |
+| `/curadoria/pedidos` | validar os pagamentos pendentes na hora (RN0037), despachar e confirmar a entrega (RF0039, RF0040), o chip **Trocas** com os pedidos EM TROCA (RF0043), autorizar (RF0042) ou recusar a troca e confirmar o recebimento informando se os itens voltam ao estoque (RF0044, RF0054) |
+| terminal | `npm run demo` — o roteiro no Cypress, passo a passo; `npm run e2e` — os 169 testes contra a pilha real |
 | banco | `docker compose exec db psql -U 33rpm -d 33rpm -c "SELECT codigo, nome, is_ativo FROM cliente;"` — a prova de que a tela escreveu no PostgreSQL |
 
 ## Testes de interface
 
 A suíte roda contra a pilha real — navegador, API e banco — sem nenhum mock no caminho.
+Por padrão ela fala com a API em `localhost:8080`, a do modo de desenvolvimento; contra a
+pilha em contêiner, prefixe o comando com `CYPRESS_apiUrl=http://localhost:8383/api`.
 Com os três serviços no ar:
 
 ```bash
 cd frontend
 npm run e2e                     # execução headless
+npm run e2e -- --headed --browser chrome   # com o navegador visível, como no vídeo
 npm run e2e:open                # abre o runner do Cypress
 npm run demo                    # abre só a suíte de demonstração, passo a passo
 npm run demo:lento              # a mesma suíte, sem pausas e devagar
@@ -305,25 +328,27 @@ npm run demo:lento              # a mesma suíte, sem pausas e devagar
 | `pedido/bloqueio.cy.ts` | 6 | RN0032, RN0044, RN0045, RNF0042 |
 | `pedido/validacao.cy.ts` | 5 | RN0028, RN0036, RN0037, RN0038, RF0053, RNF0012 |
 | `pedido/status.cy.ts` | 3 | RF0039, RF0040, RN0039, RN0040, RNF0011 |
-| `pedido/troca.cy.ts` | 7 | RF0041 a RF0045, RF0054, RN0041, RN0042, RN0046, RNF0012 |
-| `demonstracao/criacao-de-pedido/` | 7 | o roteiro mínimo do professor, um spec por item |
-| `demonstracao/vendas-eletronicas/` | 11 | o roteiro mínimo do professor da fase de vendas, um spec por item |
+| `pedido/troca.cy.ts` | 9 | RF0041 a RF0045, RF0054, RN0041, RN0042, RN0046, RNF0012 e a recusa da troca, fora do DRS |
+| `demonstracao/criacao-de-pedido/` | 7 | o roteiro mínimo, um spec por item |
+| `demonstracao/vendas-eletronicas/` | 11 | o roteiro mínimo da fase de vendas, um spec por item |
+| `demonstracao/entrega-final/` | 1 | o roteiro da entrega final inteiro, com a mesma cliente: cadastro, compra com 3 cartões e cupom, status, troca de 1 item e nova compra com o cupom da troca |
 | `disco/genero-principal.cy.ts` | 5 | RN0071 — o gênero principal do disco, na API e no formulário |
 | `analise/vendas.cy.ts` | 8 | RF0055 a RF0057, RN0071 a RN0074, RNF0011 — a consulta, pela API |
-| `demonstracao/analise-de-vendas/` | 8 | o roteiro mínimo do professor da fase de análise, um spec por item |
+| `demonstracao/analise-de-vendas/` | 8 | o roteiro mínimo da fase de análise, um spec por item |
 | `assistente/chat.cy.ts` | 5 | RNF0044 itens 1 e 2: chat só para o cliente, resposta com discos do acervo, conversa mantida e recusas do servidor |
 | `assistente/feedback.cy.ts` | 4 | RNF0044 item 3, RNF0012: avaliação útil ou não útil, mudança de avaliação e o feedback na curadoria |
 | `assistente/preferencias.cy.ts` | 3 | RNF0044: preferências em Minha conta e no perfil que a IA recebe |
 | `assistente/treinamento.cy.ts` | 6 | RNF0044 item 3: exemplos de vendas, do acervo (respondidos só com discos do acervo do exemplo) e de feedback, treino pela curadoria, modelo ajustado em uso e dados novos para o próximo treino |
-| `demonstracao/assistente/` | 8 | o roteiro do professor da fase do assistente, um spec por item |
+| `demonstracao/assistente/` | 8 | o roteiro da fase do assistente, um spec por item |
 
 ### Suíte de demonstração
 
-`cypress/e2e/demonstracao/` guarda, por fase entregue, um spec para cada item do roteiro do
-professor, com o texto do roteiro como nome do teste ("livro" lido como "disco"). Os testes
+`cypress/e2e/demonstracao/` guarda, por fase entregue, um spec para cada item do roteiro, com o texto do roteiro como nome do teste ("livro" lido como "disco"). Os testes
 são divididos em etapas com o requisito que cada uma mostra, e cada um usa discos que a
 suíte de regressão não usa. Cada fase tem a sua pasta: `criacao-de-pedido/`,
-`vendas-eletronicas/`, `analise-de-vendas/` e `assistente/`.
+`vendas-eletronicas/`, `analise-de-vendas/`, `assistente/` e `entrega-final/`. A última
+roda o cadastro e a compra pela loja e o `db/cupom-cliente-novo.sql` pelo `docker compose`
+(`cy.exec`), então precisa do banco no contêiner `33rpm-db`.
 
 No Cypress a unidade de execução é o arquivo: clicar num spec roda todos os testes dele, e
 não há botão para rodar um teste só. Por isso a demonstração tem um teste por arquivo, e o
@@ -420,7 +445,7 @@ Todas as escritas passam pelo serviço da entidade e devolvem a entidade afetada
 | `PUT` | `/api/pedidos/{id}/status` | `{ status: { descricao } }`: EM TRANSPORTE (RN0039) ou ENTREGUE (RN0040) |
 | `POST` | `/api/trocas` | pedir a troca de `itens` (`itemPedidoId`, `quantidade`) ou da `compraInteira` (RF0041, RN0041, RN0043) |
 | `GET` | `/api/trocas?status=&clienteId=&pedidoId=` | pedidos de troca (RF0043) |
-| `PUT` | `/api/trocas/{id}/status` | TROCA AUTORIZADA (RF0042) ou TROCADO com `retornoEstoque` (RF0044, RF0045, RF0054) |
+| `PUT` | `/api/trocas/{id}/status` | TROCA AUTORIZADA (RF0042) ou TROCA RECUSADA, a partir de EM TROCA, ou TROCADO com `retornoEstoque` (RF0044, RF0045, RF0054) |
 | `GET` | `/api/notificacoes?clienteId=` · `PUT /api/notificacoes/{id}/leitura` | notificações do cliente · marcar como lida (RN0046) |
 | `GET` | `/api/cupons?clienteId=` | cupons do cliente |
 | `PUT` | `/api/clientes/{id}/preferencias` | alterar só os gêneros e estilos preferidos, `{ preferencias: [{ id }] }` (RNF0044) |
@@ -492,8 +517,10 @@ acentos em Latin-1, e a API responde `400 Invalid UTF-8 middle byte`.
 |---|---|---|
 | `VITE_API_URL` | não | endereço da API. Ausente, o frontend usa `http://localhost:8080/api` |
 
-`backend/.env` também não é versionado. O backend o lê ao subir de dentro de `backend/`
-(`spring.config.import`) e, sem ele, o assistente roda no modo simulado:
+`backend/.env` também não é versionado; use [backend/.env.example](backend/.env.example) como base.
+O backend o lê ao subir de dentro de `backend/` (`spring.config.import`) e, sem ele, o
+assistente roda no modo simulado. Uma variável de ambiente do sistema vence o arquivo:
+`VERTEX_PROJETO= ./mvnw spring-boot:run` sobe no modo simulado mesmo com o `.env` preenchido.
 
 | Variável | Obrigatória | Efeito |
 |---|---|---|
@@ -663,8 +690,11 @@ preferências, mais uma descoberta. O treino conclui na primeira consulta. A cur
   como a compra não aconteceu, os cupons voltam ao cliente (decisão do grupo).
 - **O cupom da diferença (RN0036) é emitido na aprovação.** A finalização só guarda o
   valor em `pedido.troco`; a compra reprovada não deixa crédito (CDU03 P8.2 e O13).
-- **A troca não é recusada nem estornada.** O DRS só prevê a autorização (RF0042); o
-  administrador informa no recebimento se os itens voltam ao estoque (RF0044).
+- **A troca pode ser recusada, mas não é estornada.** O DRS só prevê a autorização
+  (RF0042); a recusa veio da orientação da entrega final, que pede aprovar ou negar. Só a
+  troca EM TROCA é recusada: ela fica TROCA RECUSADA, o cliente é notificado, não há cupom e
+  a compra trocada inteira volta a ENTREGUE. Os itens recusados não podem ser pedidos de
+  novo. O administrador informa no recebimento se os itens voltam ao estoque (RF0044).
 - **A análise conta só as compras ENTREGUE, no gênero principal do disco (decisão do
   grupo).** O DRS (RN0074) aceitaria também APROVADA e EM TRANSPORTE, mas o critério da
   atividade manda só ENTREGUE. Um disco com vários gêneros tem um gênero principal, e a
@@ -683,8 +713,9 @@ preferências, mais uma descoberta. O treino conclui na primeira consulta. A cur
   `backend/.env` nem a chave da conta de serviço; o `docker-compose.vertex.yml` liga o Vertex
   AI montando a chave na hora de subir.
 - **Deploy não foi definido.** O `docker-compose.yml` da raiz sobe a pilha inteira em
-  contêiner, mas só para demonstração local: não há registro de imagens, TLS, segredos
-  fora do arquivo nem servidor de destino.
+  contêiner, e é assim que a aplicação se publica numa máquina com Docker (seção
+  [Pilha inteira em contêiner](#1-pilha-inteira-em-contêiner-padrão)).
+  Não há registro de imagens, TLS, segredos fora do arquivo nem servidor de destino.
 
 ## Solução de problemas
 
