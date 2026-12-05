@@ -17,7 +17,7 @@ describe('Demonstração · Análise de vendas por categoria', () => {
       cy.conferirAnalise(esperado);
     });
 
-    cy.etapa('RF0056: troca a data de início para três meses atrás, e o gráfico passa a ter quatro meses');
+    cy.etapa('RF0056: troca a data de início para três meses atrás, e o gráfico passa a ter três meses');
     cy.consultarAnalise({ inicio: primeiroDia(3), fim: ultimoDia(1), categorias });
     cy.vendasDaBase(categorias, primeiroDia(3), ultimoDia(1)).then((esperado) => {
       cy.conferirAnalise(esperado);
