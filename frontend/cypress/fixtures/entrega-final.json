@@ -1,13 +1,13 @@
 {
   "cliente": {
-    "nome": "Helena Duarte Vasconcelos",
+    "nome": "Maria Duarte Vasconcelos",
     "nascimento": "23/08/1991",
     "genero": "Feminino",
     "cpf": "528.413.709-61",
     "tipoTelefone": "Celular",
     "ddd": "11",
     "telefone": "98123-4567",
-    "email": "helena.vasconcelos@email.com",
+    "email": "maria.vasconcelos@email.com",
     "senha": "Vinil@2026",
     "confirmacao": "Vinil@2026"
   },
@@ -33,7 +33,7 @@
   "cartoes": [
     {
       "numero": "4539 1488 0343 6467",
-      "nomeImpresso": "HELENA D VASCONCELOS",
+      "nomeImpresso": "MARIA D VASCONCELOS",
       "bandeira": "Visa",
       "cvv": "123",
       "preferencial": true,
@@ -41,14 +41,14 @@
     },
     {
       "numero": "5425 2334 3010 9903",
-      "nomeImpresso": "HELENA D VASCONCELOS",
+      "nomeImpresso": "MARIA D VASCONCELOS",
       "bandeira": "Mastercard",
       "cvv": "456",
       "final": "9903"
     },
     {
       "numero": "6362 9701 2345 6780",
-      "nomeImpresso": "HELENA VASCONCELOS",
+      "nomeImpresso": "MARIA VASCONCELOS",
       "bandeira": "Elo",
       "cvv": "789",
       "final": "6780"

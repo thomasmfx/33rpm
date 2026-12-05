@@ -36,10 +36,10 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
 
   it('Cadastro, compra com 3 cartões e cupom, status, troca de 1 item e nova compra com o cupom da troca', () => {
     cy.fixture('entrega-final').then(({ cliente, endereco, enderecoAlterado, cartoes, compra, segundaCompra }) => {
-      const helena: Credencial = { email: cliente.email, senha: cliente.senha, nome: cliente.nome };
+      const maria: Credencial = { email: cliente.email, senha: cliente.senha, nome: cliente.nome };
       const [visa, master, elo] = cartoes as CartaoRoteiro[];
 
-      cy.etapa('5.1 RF0021: a Helena cria a conta pela loja');
+      cy.etapa('5.1 RF0021: a Maria cria a conta pela loja');
       cy.visit('/cadastro');
       cy.preencherCadastro(cliente, endereco);
       cy.get('[data-testid="btn-criar-conta"]').click();
@@ -73,10 +73,10 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
         cy.contains('strong', cartao.final).should('be.visible');
       });
 
-      cy.etapa('Preparação: db/cupom-cliente-novo.sql dá à Helena o cupom de troca TROCA-HV-155');
+      cy.etapa('Preparação: db/cupom-cliente-novo.sql dá à Maria o cupom de troca TROCA-MV-155');
       cy.exec('docker compose -f ../docker-compose.yml exec -T db psql -U 33rpm -d 33rpm < ../db/cupom-cliente-novo.sql')
         .its('stdout')
-        .should('contain', 'TROCA-HV-155');
+        .should('contain', 'TROCA-MV-155');
 
       cy.etapa('5.4 RF0031: 4 de A, 2 de B e 1 de C, D e E no carrinho — 9 discos');
       (compra as ItemRoteiro[]).forEach(({ titulo, quantidade }) => {
@@ -87,7 +87,7 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
       cy.conferirValor('resumo-total', 2355);
 
       cy.etapa('5.5 RN0035: o cupom de troca abate R$ 155,00 e sobram R$ 2.200,00 para os cartões');
-      cy.selecionarCupom('TROCA-HV-155');
+      cy.selecionarCupom('TROCA-MV-155');
       [visa, master, elo].forEach((cartao) => cy.marcarCartao(cartao.final));
       // a cotação com o cupom redivide o restante entre os três: digitar antes dela perde o valor
       cy.get(`[data-testid="cartao-opcao"][data-final="${visa.final}"] input[data-testid="cartao-valor"]`).should(
@@ -119,7 +119,7 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
           .its('body')
           .then((pedido) => {
             expect(pedido.total).to.eq(2355);
-            expect(pedido.cupons.map((cupom: { codigo: string }) => cupom.codigo)).to.deep.eq(['TROCA-HV-155']);
+            expect(pedido.cupons.map((cupom: { codigo: string }) => cupom.codigo)).to.deep.eq(['TROCA-MV-155']);
             expect(
               pedido.pagamentos.map((pagamento: { finalNumero: string; valor: number }) => [
                 pagamento.finalNumero,
@@ -147,8 +147,8 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
         linhaDoPedido().find('[data-testid="btn-proximo-passo"]').should('contain', 'Confirmar entrega').click();
         linhaDoPedido().should('have.attr', 'data-status', 'ENTREGUE');
 
-        cy.etapa('6.3 RF0041: a Helena vê o pedido ENTREGUE e pede a troca de 1 dos 4 Thriller');
-        cy.entrarComoCliente('/pedidos', helena);
+        cy.etapa('6.3 RF0041: a Maria vê o pedido ENTREGUE e pede a troca de 1 dos 4 Thriller');
+        cy.entrarComoCliente('/pedidos', maria);
         cy.get(`[data-testid="pedido-linha"][data-pedido-id="${id}"]`).within(() => {
           cy.get('[data-testid="pedido-status"]').should('have.attr', 'data-status', 'ENTREGUE');
           cy.get('button[aria-expanded]').click();
@@ -182,7 +182,7 @@ describe('Demonstração · Entrega final', { defaultCommandTimeout: 10000 }, ()
         linhaDaTroca().should('have.attr', 'data-status', 'TROCADO');
 
         cy.etapa('6.6 RF0045: o cupom de troca de R$ 229,00, o preço de um Thriller, aparece em Meus cupons');
-        cy.entrarComoCliente('/cupons', helena);
+        cy.entrarComoCliente('/cupons', maria);
         cy.get('[data-testid="cupom-cartao"][data-codigo^="TROCA-T"]')
           .should('have.attr', 'data-utilizado', 'false')
           .and('contain', '229,00')

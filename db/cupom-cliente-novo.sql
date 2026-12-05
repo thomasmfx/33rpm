@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 33rpm — cupom de troca da cliente nova da apresentação final
 --
--- Não roda no initdb. A cliente (Helena Duarte Vasconcelos) é cadastrada pela
+-- Não roda no initdb. A cliente (Maria Duarte Vasconcelos) é cadastrada pela
 -- tela, durante o vídeo, e o cupom só pode ser dela depois do cadastro
 -- (cupom.cliente_id é obrigatório). Rode logo depois do cadastro, da raiz do
 -- repositório:
@@ -19,14 +19,14 @@
 -- =====================================================================
 
 INSERT INTO cupom (cliente_id, tipo_cupom_id, codigo, valor)
-SELECT c.id, t.id, 'TROCA-HV-155', 155.00
+SELECT c.id, t.id, 'TROCA-MV-155', 155.00
 FROM cliente c
 JOIN tipo_cupom t ON t.desc_tipo = 'TROCA'
-WHERE c.email = 'helena.vasconcelos@email.com'
+WHERE c.email = 'maria.vasconcelos@email.com'
 ON CONFLICT (codigo) DO NOTHING;
 
 -- sem linha aqui, a cliente ainda não foi cadastrada com este e-mail
 SELECT c.nome, cp.codigo, cp.valor, cp.is_utilizado
 FROM cupom cp
 JOIN cliente c ON c.id = cp.cliente_id
-WHERE c.email = 'helena.vasconcelos@email.com';
+WHERE c.email = 'maria.vasconcelos@email.com';
