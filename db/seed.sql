@@ -49,7 +49,9 @@ INSERT INTO status_pedido (descricao) VALUES
     ('ENTREGUE'),
     ('EM TROCA'),
     ('TROCA AUTORIZADA'),
-    ('TROCADO');
+    ('TROCADO'),
+    -- fora do DRS: a entrega final pede que a curadoria possa negar a troca
+    ('TROCA RECUSADA');
 
 -- RN0013 e RF0052: margem somada ao custo
 INSERT INTO grupo_precificacao (nome, margem_lucro) VALUES

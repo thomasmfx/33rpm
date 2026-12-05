@@ -325,7 +325,7 @@ CREATE TABLE validacao_pagamento (
 CREATE TABLE troca (
     id                  bigserial PRIMARY KEY,
     pedido_id           bigint NOT NULL REFERENCES pedido (id),
-    -- EM TROCA, TROCA AUTORIZADA e TROCADO, os mesmos nomes do pedido
+    -- EM TROCA, TROCA AUTORIZADA, TROCADO e TROCA RECUSADA, os mesmos nomes do pedido
     status_pedido_id    bigint NOT NULL REFERENCES status_pedido (id),
     compra_inteira      boolean NOT NULL,
     motivo              text NOT NULL,
