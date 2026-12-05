@@ -68,15 +68,17 @@ const TELAS = [
   {
     nome: '08_assistente',
     rota: '/',
+    // o chat é só do cliente: sem sessão ele pede para entrar
+    sessao: true,
     // conversa de verdade: o chat só com a saudação não mostra a feature
     acao: async (page) => {
       await page.getByRole('button', { name: /abrir assistente/i }).click();
       await page.waitForTimeout(400);
       await page.getByPlaceholder(/me conte/i).fill(
-        'algo pra ouvir na chuva',
+        'Quero um disco de rock clássico para começar minha coleção.',
       );
       await page.keyboard.press('Enter');
-      // a resposta vem do Dify e leva alguns segundos
+      // a resposta vem do Gemini no Vertex AI e leva alguns segundos
       await page
         .getByText('Procurando no acervo…')
         .waitFor({ state: 'hidden', timeout: 60000 });
