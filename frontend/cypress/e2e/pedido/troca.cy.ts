@@ -193,6 +193,76 @@ describe('Troca e devolução (RF0041 a RF0045, RF0054, RN0041 a RN0043, RN0046)
     });
   });
 
+  it('Recusa da troca (fora do DRS) - a troca EM TROCA recusada não gera cupom, notifica o cliente e devolve a compra inteira a ENTREGUE', () => {
+    cy.pedidoEntregue([{ titulo: 'Long.Live.A$AP', quantidade: 1 }]).then((id) => {
+      const status = () => cy.request(`${API()}/pedidos/${id}`).its('body.status.descricao');
+      solicitar({ pedidoId: id, clienteId: 1, motivo: 'Desisti da compra', compraInteira: true }).then(
+        ({ body: troca }) => {
+          status().should('eq', 'EM TROCA');
+          avancar(troca.id, 'TROCA RECUSADA').then(({ body }) => {
+            expect(body.status.descricao).to.eq('TROCA RECUSADA');
+            expect(body.cupomGerado ?? null).to.eq(null);
+          });
+          status().should('eq', 'ENTREGUE');
+
+          avancar(troca.id, 'TROCA AUTORIZADA')
+            .its('body.mensagens')
+            .should('deep.eq', ['Só trocas EM TROCA podem ser autorizadas; esta está TROCA RECUSADA.']);
+          avancar(troca.id, 'TROCA RECUSADA')
+            .its('body.mensagens')
+            .should('deep.eq', ['Só trocas EM TROCA podem ser recusadas; esta está TROCA RECUSADA.']);
+
+          cy.request(`${API()}/notificacoes?clienteId=1`)
+            .its('body')
+            .then((notificacoes) => {
+              expect(notificacoes).to.have.length(1);
+              expect(notificacoes[0].mensagem).to.contain(`Sua troca no pedido #${id} foi recusada`);
+            });
+          cy.request<LogApi[]>(`${API()}/dev/logs?entidade=Troca&entidadeId=${troca.id}`)
+            .its('body.0')
+            .should('deep.include', { operacao: 'ALTERAR', usuario: 'curadoria' })
+            .its('dadosAlterados.status')
+            .should('eq', 'TROCA RECUSADA');
+        },
+      );
+    });
+  });
+
+  it('Recusa da troca (fora do DRS) - a curadoria recusa pela gaveta da troca e o cliente vê a troca recusada', () => {
+    cy.pedidoEntregue([{ titulo: 'The Slow Rush', quantidade: 1 }]).then((id) => {
+      itensDo(id).then((itens) => {
+        solicitar({
+          pedidoId: id,
+          clienteId: 1,
+          motivo: 'Não era a edição que eu queria',
+          itens: [{ itemPedidoId: itens['The Slow Rush'], quantidade: 1 }],
+        }).then(({ body: troca }) => {
+          const linhaDaTroca = () => cy.get(`[data-testid="troca-linha"][data-troca-id="${troca.id}"]`);
+
+          cy.entrarComoAdministrador('/curadoria/pedidos');
+          cy.get('[data-testid="filtro-trocas"]').click();
+          linhaDaTroca().find(`[aria-label="Ver detalhes da troca ${troca.id}"]`).click();
+          cy.get('[data-testid="detalhes-troca"]').within(() => {
+            cy.get('[data-testid="btn-autorizar-troca"]').should('be.visible');
+            cy.get('[data-testid="btn-recusar-troca"]').click();
+          });
+          cy.get('[data-testid="alerta-curadoria-pedidos"]').should('contain', `Troca #${troca.id} recusada`);
+          linhaDaTroca().should('have.attr', 'data-status', 'TROCA RECUSADA');
+          linhaDaTroca().find('[data-testid="btn-proximo-passo-troca"]').should('not.exist');
+
+          cy.entrarComoCliente('/pedidos');
+          cy.get(`[data-testid="pedido-linha"][data-pedido-id="${id}"]`).within(() => {
+            cy.get('[data-testid="pedido-troca-andamento"]').should('not.exist');
+            cy.get('button[aria-expanded]').click();
+            cy.get('[data-testid="troca-pedido"]')
+              .should('have.attr', 'data-status', 'TROCA RECUSADA')
+              .and('contain', 'nenhum cupom é gerado');
+          });
+        });
+      });
+    });
+  });
+
   it('RN0046 e RNF0012 - a autorização notifica o cliente, e cada passo da troca fica no log', () => {
     cy.pedidoEntregue([{ titulo: 'Good Kid, M.A.A.D City (Deluxe Edition)', quantidade: 1 }]).then((id) => {
       itensDo(id).then((itens) => {
