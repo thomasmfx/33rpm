@@ -22,6 +22,8 @@ public class StatusPedido {
   public static final String EM_TROCA = "EM TROCA";
   public static final String TROCA_AUTORIZADA = "TROCA AUTORIZADA";
   public static final String TROCADO = "TROCADO";
+  /** Fora do DRS: a curadoria nega a troca EM TROCA; a compra inteira volta a ENTREGUE. */
+  public static final String TROCA_RECUSADA = "TROCA RECUSADA";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -40,7 +40,7 @@ public class TrocaController {
     return trocaService.consultar(filtro);
   }
 
-  /** RF0042 (TROCA AUTORIZADA) e RF0044 (TROCADO, com retornoEstoque). */
+  /** RF0042 (TROCA AUTORIZADA ou TROCA RECUSADA) e RF0044 (TROCADO, com retornoEstoque). */
   @PutMapping("/{id}/status")
   public Troca avancar(@PathVariable Long id, @RequestBody Troca troca) {
     return trocaService.avancarStatus(id, troca);

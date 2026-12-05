@@ -32,8 +32,8 @@ import br.com.rpm33.repository.TrocaRepository;
  * Trocas (RF0041 a RF0045, RN0041 a RN0043). O cliente pede a troca de itens de uma compra
  * ENTREGUE, ou dela inteira; o administrador autoriza, com notificação ao cliente
  * (RN0046), e confirma o recebimento, que gera o cupom de troca e devolve os itens ao
- * estoque quando ele assim informa (RF0054). Recusa de troca e estorno no cartão não
- * estão no DRS.
+ * estoque quando ele assim informa (RF0054). A recusa (TROCA RECUSADA) não está no DRS: veio
+ * da orientação da entrega final, que pede aprovar ou negar. Estorno no cartão segue fora.
  */
 @Service
 public class TrocaService {
@@ -111,9 +111,9 @@ public class TrocaService {
   }
 
   /**
-   * RF0042: EM TROCA vira TROCA AUTORIZADA, com notificação (RN0046). RF0044 e RN0042:
-   * TROCA AUTORIZADA vira TROCADO, com o cupom (RF0045) e, se o administrador disser que
-   * os itens voltam, a reentrada em estoque (RF0054).
+   * RF0042: EM TROCA vira TROCA AUTORIZADA, com notificação (RN0046), ou TROCA RECUSADA.
+   * RF0044 e RN0042: TROCA AUTORIZADA vira TROCADO, com o cupom (RF0045) e, se o
+   * administrador disser que os itens voltam, a reentrada em estoque (RF0054).
    */
   @Transactional
   public Troca avancarStatus(Long id, Troca entrada) {
@@ -123,6 +123,9 @@ public class TrocaService {
     String destino = entrada.getStatus() == null ? null : entrada.getStatus().getDescricao();
     if (StatusPedido.EM_TROCA.equals(atual) && StatusPedido.TROCA_AUTORIZADA.equals(destino)) {
       autorizar(troca);
+    } else if (StatusPedido.EM_TROCA.equals(atual)
+        && StatusPedido.TROCA_RECUSADA.equals(destino)) {
+      recusar(troca);
     } else if (StatusPedido.TROCA_AUTORIZADA.equals(atual)
         && StatusPedido.TROCADO.equals(destino)) {
       if (entrada.getRetornoEstoque() == null) {
@@ -165,6 +168,26 @@ public class TrocaService {
     aviso.setPedidoId(pedido.getId());
     aviso.setMensagem("Sua troca no pedido #" + pedido.getId() + " foi autorizada. Envie os "
         + "itens para a 33rpm: o cupom de troca é gerado quando eles chegarem.");
+    notificacaoService.criar(aviso);
+    registrar(OperacaoLog.ALTERAR, troca, RegistradorLog.CURADORIA);
+  }
+
+  /**
+   * Os itens da troca recusada seguem contando como já trocados: a decisão da curadoria é
+   * final e o cliente não pede a mesma troca de novo.
+   */
+  private void recusar(Troca troca) {
+    Pedido pedido = troca.getPedido();
+    troca.setStatus(status(StatusPedido.TROCA_RECUSADA));
+    if (Boolean.TRUE.equals(troca.getCompraInteira())) {
+      mudarStatusDaCompra(pedido, StatusPedido.ENTREGUE, RegistradorLog.CURADORIA);
+    }
+
+    Notificacao aviso = new Notificacao();
+    aviso.setClienteId(pedido.getClienteId());
+    aviso.setPedidoId(pedido.getId());
+    aviso.setMensagem("Sua troca no pedido #" + pedido.getId() + " foi recusada pela 33rpm. "
+        + "Os discos continuam com você e nenhum cupom é gerado.");
     notificacaoService.criar(aviso);
     registrar(OperacaoLog.ALTERAR, troca, RegistradorLog.CURADORIA);
   }
@@ -269,11 +292,15 @@ public class TrocaService {
     if (StatusPedido.TROCA_AUTORIZADA.equals(destino)) {
       return "Só trocas EM TROCA podem ser autorizadas; esta está " + atual + ".";
     }
+    if (StatusPedido.TROCA_RECUSADA.equals(destino)) {
+      return "Só trocas EM TROCA podem ser recusadas; esta está " + atual + ".";
+    }
     if (StatusPedido.TROCADO.equals(destino)) {
       return "Só trocas autorizadas têm o recebimento confirmado; esta está " + atual
           + ".";
     }
-    return "A troca segue de EM TROCA para TROCA AUTORIZADA e depois para TROCADO.";
+    return "A troca segue de EM TROCA para TROCA AUTORIZADA e depois para TROCADO, ou de "
+        + "EM TROCA para TROCA RECUSADA.";
   }
 
   /** O dono da compra e o cupom gerado (RF0045), que o JSON da troca mostra. */
